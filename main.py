@@ -15,7 +15,6 @@ def setup_database():
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     
-    # Create table if not exists
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS m1_ticks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -33,43 +32,6 @@ def setup_database():
         )
     ''')
     conn.commit()
-    
-    # 👇 Migration: Remove today_trade_count column if exists
-    cursor.execute("PRAGMA table_info(m1_ticks)")
-    existing_columns = [row[1] for row in cursor.fetchall()]
-    
-    if 'today_trade_count' in existing_columns:
-        print("🔧 Removing old column: today_trade_count")
-        # SQLite doesn't support DROP COLUMN in older versions
-        # Recreate table without the column
-        cursor.execute('''
-            CREATE TABLE m1_ticks_new (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                symbol TEXT,
-                candle_time TEXT,
-                open_price REAL,
-                high_price REAL,
-                low_price REAL,
-                close_price REAL,
-                tick_volume INTEGER,
-                bid REAL,
-                ask REAL,
-                spread REAL,
-                db_insert_time TEXT
-            )
-        ''')
-        cursor.execute('''
-            INSERT INTO m1_ticks_new 
-            (id, symbol, candle_time, open_price, high_price, low_price, 
-             close_price, tick_volume, bid, ask, spread, db_insert_time)
-            SELECT id, symbol, candle_time, open_price, high_price, low_price,
-                   close_price, tick_volume, bid, ask, spread, db_insert_time
-            FROM m1_ticks
-        ''')
-        cursor.execute('DROP TABLE m1_ticks')
-        cursor.execute('ALTER TABLE m1_ticks_new RENAME TO m1_ticks')
-        conn.commit()
-        print("✅ Column removed successfully")
     
     return conn
 
@@ -110,7 +72,7 @@ def main():
     conn = setup_database()
     cursor = conn.cursor()
 
-    if not mt5.initialize():
+    if not mt5.initialize(path = MetaTraderPath):
         print(f"MetaTrader initialization failed: {mt5.last_error()}")
         sys.exit(1)
 
