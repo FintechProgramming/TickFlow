@@ -68,6 +68,73 @@ def has_data_changed(last_record, new_data, digits=5):
         float_changed(last_ask, new_ask)
     )
 
+def check_duplicates():
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    
+    # نمایش duplicateها
+    cursor.execute('''
+        SELECT symbol, candle_time, COUNT(*) as count
+        FROM m1_ticks
+        GROUP BY symbol, candle_time
+        HAVING count > 1
+        ORDER BY count DESC
+    ''')
+    
+    duplicates = cursor.fetchall()
+    
+    if duplicates:
+        print(f"⚠️ Found {len(duplicates)} duplicate groups:")
+        for row in duplicates:
+            print(f"  Symbol: {row[0]}, Time: {row[1]}, Duplicates: {row[2]}")
+    else:
+        print("✅ No duplicates found!")
+    
+    conn.close()
+
+def remove_duplicates():
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    
+    # شمارش رکوردها قبل از حذف
+    cursor.execute("SELECT COUNT(*) FROM m1_ticks")
+    count_before = cursor.fetchone()[0]
+    
+    print(f"📊 Total records before cleanup: {count_before}")
+    
+    # حذف duplicateها
+    cursor.execute('''
+        DELETE FROM m1_ticks
+        WHERE id NOT IN (
+            SELECT MIN(id)
+            FROM m1_ticks
+            GROUP BY symbol, candle_time
+        )
+    ''')
+    
+    conn.commit()
+    
+    # شمارش رکوردها بعد از حذف
+    cursor.execute("SELECT COUNT(*) FROM m1_ticks")
+    count_after = cursor.fetchone()[0]
+    
+    print(f"✅ Total records after cleanup: {count_after}")
+    print(f"️ Removed {count_before - count_after} duplicate records")
+    
+    # نمایش تعداد duplicateها بر اساس symbol
+    cursor.execute('''
+        SELECT symbol, COUNT(*) as count
+        FROM m1_ticks
+        GROUP BY symbol
+        ORDER BY count DESC
+    ''')
+    
+    print("\n📈 Records per symbol:")
+    for row in cursor.fetchall():
+        print(f"  {row[0]}: {row[1]} records")
+    
+    conn.close()
+
 def main():
     conn = setup_database()
     cursor = conn.cursor()
